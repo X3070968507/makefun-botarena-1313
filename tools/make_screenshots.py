@@ -149,12 +149,12 @@ def bot_card(d, box, seat, bot_id, bid, capacity, leg_score, total, winner):
     d.rounded_rectangle([x, y + 166, x + bar_w, y + 179], 6, fill=DARK)
     if capacity:
         d.rounded_rectangle([x, y + 166, x + bar_w * capacity / 24, y + 179], 6, fill=TEAL)
-    d.text((x, y + 192), "Leg score", font=font(15, bold=True), fill=MUTED)
-    d.text((box[2] - 22, y + 192), str(leg_score), font=font(17, bold=True), fill=TEXT, anchor="ra")
-    d.text((x, y + 220), "Duel total", font=font(15, bold=True), fill=MUTED)
-    d.text((box[2] - 22, y + 220), str(total), font=font(17, bold=True), fill=TEXT, anchor="ra")
+    d.text((x, y + 188), "Leg score", font=font(15, bold=True), fill=MUTED)
+    d.text((box[2] - 22, y + 188), str(leg_score), font=font(17, bold=True), fill=TEXT, anchor="ra")
+    d.text((x, y + 212), "Duel total", font=font(15, bold=True), fill=MUTED)
+    d.text((box[2] - 22, y + 212), str(total), font=font(17, bold=True), fill=TEXT, anchor="ra")
     if winner:
-        d.text((box[2] - 22, y + 240), "★ won this order", font=font(14, bold=True), fill=GOOD, anchor="ra")
+        d.text((box[2] - 22, y + 234), "★ won this order", font=font(14, bold=True), fill=GOOD, anchor="ra")
 
 
 def order_card(d, box, entry):
