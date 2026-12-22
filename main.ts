@@ -13,6 +13,9 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, wri
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+// The app's own engine, imported so this program can verify the determinism the arena
+// promises before handing the entry in (see verifyEngineDeterminism below).
+import { runDuel, runRoundRobin } from './game/src/duel-engine.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -68,6 +71,42 @@ function preflight(): string[] {
   return problems;
 }
 
+/**
+ * The arena's core promise is determinism: same seed + same bots = identical log and hash.
+ * Prove it on every run — play a duel twice and compare the whole log byte for byte, check
+ * the 30-orders-twice shape with seats swapped, and confirm the round-robin league over the
+ * built-in bots is stable too. Returns a one-line summary for the run log; throws on failure.
+ */
+function verifyEngineDeterminism(): string {
+  const first = runDuel('taktik', 'waage', '42');
+  const second = runDuel('taktik', 'waage', '42');
+  if (JSON.stringify(first) !== JSON.stringify(second) || first.hash !== second.hash) {
+    throw new Error(`duel is not deterministic: hashes ${first.hash} vs ${second.hash}`);
+  }
+  if (first.orders.length !== 30 || first.legs.length !== 2
+    || first.legs.some((leg: { entries: unknown[] }) => leg.entries.length !== 30)) {
+    throw new Error('duel shape is not 30 orders played twice');
+  }
+  if (first.legs[0].seatA !== first.legs[1].seatB || first.legs[0].seatB !== first.legs[1].seatA) {
+    throw new Error('leg 2 does not swap the seats');
+  }
+  const league = runRoundRobin('2026');
+  if (JSON.stringify(league) !== JSON.stringify(runRoundRobin('2026'))) {
+    throw new Error('round-robin league is not deterministic');
+  }
+  const leader = league.table[0];
+  return `seed 42 taktik vs waage hash ${first.hash} (${first.result}); `
+    + `league seed 2026 leader ${leader.name} ${leader.points} pts over ${league.fixtures.length} fixtures`;
+}
+
+let engineSummary: string;
+try {
+  engineSummary = verifyEngineDeterminism();
+} catch (err) {
+  console.error(`BotArena: engine self-check failed: ${(err as Error).message}`);
+  process.exit(1);
+}
+
 const problems = preflight();
 if (problems.length > 0) {
   console.error(`BotArena: entry is not ready to hand in (${problems.length} problem(s)):`);
@@ -85,6 +124,7 @@ if (existsSync(join(here, 'screenshots'))) {
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
   console.log(`BotArena: game/, screenshots/ and dossier.json written to ${out}`);
+  console.log(`BotArena: determinism verified — ${engineSummary}`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(`BotArena: no dossier.json written: ${err.message}`);
